@@ -20,6 +20,7 @@ from .entity import CopenhagenTrackersEntity
  
 # API response keys
 ATTR_BATTERY_PERCENTAGE = "battery_percentage"
+ATTR_CREATED_AT = "created_at"
 ATTR_DESCRIPTION = "description"
 ATTR_DEVICE_INFO = "device_info"
 ATTR_NAME = "name"
@@ -73,7 +74,11 @@ class LastSeenAtSensor(CopenhagenTrackersEntity, SensorEntity):
     @property
     def native_value(self):
         """Return the state of the sensor."""
-        last_seen_at = self.device_data.get(ATTR_UPDATED_AT)
+        # The device's updated_at also changes when the record is modified
+        # server-side (e.g. when the tracker is marked offline), so use the
+        # latest location event, which is created when the tracker reports.
+        location = self.get_location() or {}
+        last_seen_at = location.get(ATTR_CREATED_AT) or self.device_data.get(ATTR_UPDATED_AT)
         if last_seen_at:
             return datetime.datetime.fromisoformat(last_seen_at.replace("Z", "+00:00"))
         return None
