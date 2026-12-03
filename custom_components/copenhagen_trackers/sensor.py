@@ -57,7 +57,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         # Only add cellular signal sensor if the API provided cellular info
         location = device.get("location") or {}
         device_info = location.get("device_info") or {}
-        if device_info.get("sig_strength") or device_info.get("trans"):
+        if device_info.get("sig_strength") or device_info.get("sig_str"):
             entities.append(CellularSignalSensor(coordinator, device[ATTR_ID]))
     
     async_add_entities(entities)
@@ -121,10 +121,13 @@ class CellularSignalSensor(CopenhagenTrackersEntity, SensorEntity):
         # For Cobblestone devices
         if sig_strength := device_info.get("sig_strength"):
             return self._convert_to_dbm(sig_strength)
-        # For Gemstone devices
-        if trans := device_info.get("trans"):
-            return self._convert_to_dbm(trans)
-        return None
+        # For Gemstone devices: sig_str is already in dBm and 0 means no
+        # reading. (trans is a transmission counter, not a signal value.)
+        try:
+            sig_str = int(device_info.get("sig_str"))
+        except (TypeError, ValueError):
+            return None
+        return sig_str if sig_str < 0 else None
 
     @property
     def icon(self) -> str:
